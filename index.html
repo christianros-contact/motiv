@@ -253,6 +253,12 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .today .btn.go:active,.btn.pri:active{transform:scale(.97)}
 .wk .t{animation:wkp 2.4s ease-in-out infinite}@keyframes wkp{50%{box-shadow:inset 0 0 0 3px var(--orink)}}}
 .tot .big{display:inline-block;transform-origin:left bottom}
+#cloudw{position:fixed;left:50%;transform:translateX(-50%);top:calc(70px + env(safe-area-inset-top));z-index:28;width:min(560px,calc(100% - 20px));background:#ff5a5a;color:#fff;border-radius:18px;padding:10px 10px 10px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+#cloudw .ic{width:28px;height:28px;border-radius:99px;background:#fff;color:#c62828;display:grid;place-items:center;font-weight:900;flex:none}
+#cloudw div{flex:1;min-width:0;line-height:1.2}#cloudw b{display:block;font-size:14px}#cloudw small{font-size:12px;opacity:.95}
+#cloudw button{border:0;border-radius:12px;background:#fff;color:#c62828;font:inherit;font-weight:800;font-size:13px;padding:9px 12px;cursor:pointer;flex:none}
+body.cloudbad main{padding-top:74px}
+.cst{color:var(--mut)}.cst.ok{color:var(--goink);font-weight:700}.cst.ok::before{content:"✓ "}.cst.error,.cst.dirty{color:var(--down);font-weight:700}.cst.error::before{content:"! "}
 .seg{display:flex;background:var(--soft);border-radius:14px;padding:4px;gap:4px;margin-bottom:14px}
 .seg button{flex:1;border:0;background:none;color:var(--mut);font:inherit;font-weight:700;font-size:14px;padding:9px 6px;border-radius:11px;cursor:pointer}
 .seg button.on{background:var(--ink);color:var(--card)}
@@ -553,12 +559,29 @@ try{IMG=JSON.parse(localStorage.getItem(LSI))||{}}catch(e){}
 if(!S||!S.exercises)S=sample();norm();
 
 let ref=null,uidV=null,dbH=null,saving=false,again=false,pushT=null,syncTxt='Tus datos se guardan en este navegador. Haz una copia de seguridad de vez en cuando.';
-function setSync(t){syncTxt=t;const w=$('#where');if(w)w.textContent=t}
-function save(){S.updated=Date.now();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}clearTimeout(pushT);pushT=setTimeout(push,700)}
-async function push(){if(!ref)return;if(saving){again=true;return}saving=true;
-  try{await ref.set({v:1,json:JSON.stringify(S)});setSync('Guardado en '+cloudName+' ('+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+'). Lo ves igual en el móvil y en el ordenador.')}
-  catch(e){setSync(e&&e.code==='quota_exceeded'?'Sin espacio en la nube: haz una copia y quita fotos.':'No se pudo guardar en la nube; sigue guardado en este navegador.')}
-  saving=false;if(again){again=false;push()}}
+function setSync(t){syncTxt=t;const w=$('#where');if(w){w.textContent=t;if(window.MOTIV_FIREBASE)w.className='sm cst '+cloudSt+(dirty?' dirty':'')}}
+/* ---------- nube: estado, reintentos y aviso ----------
+   cloudSt: off (sin cuenta) · connecting · ok · error. dirty = hay cambios que aún no están en la nube.
+   Los datos de ejemplo nunca se suben ni sustituyen a los de la nube. */
+let cloudSt='off',connT=0,lastSync=0,retryT=null,retryN=0,dirty=false,dirtyT=0,cloudHas=false;
+const withTO=(p,ms)=>Promise.race([p,new Promise((_,ko)=>setTimeout(()=>ko(new Error('timeout')),ms))]);
+const hhmm=t=>new Date(t).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+function save(){S.updated=Date.now();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}if(!S.sample){if(!dirty)dirtyT=Date.now();dirty=true}clearTimeout(pushT);pushT=setTimeout(push,700)}
+async function push(){if(S.sample)return;if(!ref){if(uidV&&dbH&&cloudSt!=='connecting')cloudRetry();return}if(saving){again=true;return}saving=true;
+  try{await withTO(ref.set({v:1,json:JSON.stringify(S)}),20000);dirty=false;lastSync=Date.now();cloudSt='ok';retryN=0;cloudHas=true;setSync('Guardado en '+cloudName+' a las '+hhmm(lastSync)+'. Lo ves igual en el móvil y en el ordenador.')}
+  catch(e){cloudSt='error';setSync(e&&/quota|resource-exhausted/.test(e.code||'')?'Sin espacio en la nube: haz una copia y quita fotos.':'No se pudo guardar en la nube. Lo reintento solo; mientras, tus cambios siguen en este móvil.');scheduleRetry()}
+  saving=false;cloudBanner();if(again){again=false;push()}}
+function scheduleRetry(){clearTimeout(retryT);const ms=[4e3,10e3,20e3,45e3,90e3][Math.min(retryN++,4)];retryT=setTimeout(cloudRetry,ms)}
+function cloudRetry(){clearTimeout(retryT);if(!dbH||!uidV)return;if(!ref)startCloud(dbH,uidV);else if(dirty)push()}
+function cloudBanner(){if(!window.MOTIV_FIREBASE)return;let b=document.getElementById('cloudw');
+  const bad=uidV&&(cloudSt==='error'||(cloudSt==='connecting'&&Date.now()-connT>12000)||(dirty&&Date.now()-dirtyT>45000));
+  if(!bad){if(b)b.remove();document.body.classList.remove('cloudbad');return}
+  if(!b){b=document.createElement('div');b.id='cloudw';b.setAttribute('role','alert');document.body.append(b)}
+  b.innerHTML=`<span class="ic">!</span><div><b>No se está guardando en la nube</b><small>${dirty?'Tus últimos cambios están solo en este móvil. No borres la app.':'No consigo conectar con tu cuenta.'} Lo reintento solo.</small></div><button data-act="cloud-retry">Reintentar</button>`;
+  document.body.classList.add('cloudbad')}
+setInterval(cloudBanner,4000);
+window.addEventListener('online',()=>{retryN=0;cloudRetry()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(dirty||cloudSt==='error')){retryN=0;cloudRetry()}});
 function saveImg(id,data){if(data)IMG[id]=data;else delete IMG[id];try{localStorage.setItem(LSI,JSON.stringify(IMG))}catch(e){}
   if(dbH&&uidV){const r=dbH.collection('data/users/'+uidV).doc('img-'+id);(data?r.set({data}):r.delete()).catch(()=>{})}}
 
@@ -621,7 +644,9 @@ let pendingDel=null,calM=today().slice(0,7);
 function go(n,a,push=true){if(push)hist.push(V);V={n,a};render();window.scrollTo(0,0)}
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),1900)}
 const ring=(frac,size,stroke,col,bg)=>{const r=(size-stroke)/2,c=2*Math.PI*r;return `<svg viewBox="0 0 ${size} ${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${bg}" stroke-width="${stroke}"/><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${col}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${c*Math.min(1,frac)} ${c}"/></svg>`};
-function sampleNote(){return S.sample?`<div class="note"><span class="sm">Estás viendo <b>datos de ejemplo</b> para probar la app.</span><button class="btn sm pri" data-act="fresh">Empezar con mis datos</button></div>`:''}
+function sampleNote(){if(!S.sample)return '';
+  if(cloudHas)return `<div class="note"><span class="sm">Estás viendo <b>datos de ejemplo</b>. No se guardan; tus datos siguen a salvo en la nube.</span><button class="btn sm pri" data-act="back-cloud">Volver a mis datos</button></div>`;
+  return `<div class="note"><span class="sm">Estás viendo <b>datos de ejemplo</b> para probar la app. No se guardan.</span><button class="btn sm pri" data-act="fresh">Empezar con mis datos</button></div>`}
 
 /* ---------- rewards art ---------- */
 const PCOL=['#ff8a5b','#5bc0ff','#8fd84e','#ffc42e','#b48cff','#ff6fae','#4fd1c5','#ff6a1f','#7aa2ff','#f59e0b','#a3e635','#f472b6'];
@@ -871,7 +896,7 @@ perfil(){
     <button class="btn sm" style="margin-top:12px" data-act="nav" data-v="cuerpo">Ver tu peso, medidas y fotos en Cuerpo ›</button>
   </div>
   <div class="grid" style="align-content:start">
-  <div class="card"><h2 style="margin-bottom:10px">Tus datos</h2><p class="mut sm" id="where">${esc(syncTxt)}</p>${window.MOTIV_FIREBASE&&window.motivAcct?`<p class="sm" style="margin:8px 0 0">Sesión iniciada como <b>${esc(window.motivAcct)}</b></p>`:''}
+  <div class="card"><h2 style="margin-bottom:10px">Tus datos</h2><p class="sm cst ${window.MOTIV_FIREBASE?cloudSt+(dirty?' dirty':''):''}" id="where">${esc(syncTxt)}</p>${window.MOTIV_FIREBASE&&window.motivAcct?`<p class="sm" style="margin:8px 0 0">Sesión iniciada como <b>${esc(window.motivAcct)}</b></p>`:''}
     <div class="chips" style="margin:10px 0"><button class="btn" data-act="export">Copiar copia de seguridad</button><button class="btn" data-act="import">Restaurar copia</button></div>
     <div class="chips"><button class="btn" data-act="load-sample">Ver datos de ejemplo</button>${window.MOTIV_FIREBASE&&window.motivAcct?'<button class="btn" data-act="logout">Cerrar sesión</button>':''}<button class="btn dan" data-act="reset">${pendingDel==='reset'?'¿Seguro? Toca otra vez':'Borrar todo'}</button></div>
   </div></div></div>`;
@@ -1068,6 +1093,8 @@ document.addEventListener('click',async ev=>{
   case 'cal':{const[y,m]=calM.split('-').map(Number);const d=new Date(y,m-1+ +k,1);const n=d.getFullYear()+'-'+pad(d.getMonth()+1);if(n<=today().slice(0,7)){calM=n;render()}break}
   case 'repeat':{const L=logsOf(V.a).filter(l=>l.d!==today());const s=L.length?top(L[L.length-1]):null;if(s){W.pc=!!s.bw;if(!s.bw){W.p=s.p?{...s.p}:greedy(Math.max(0,s.w-(s.b??0))).p;W.bar=s.b??W.bar}W.x=s.x||0;W.r=s.r;render()}break}
   case 'pc':W.pc=k==='1';render();break;
+  case 'cloud-retry':retryN=0;toast('Reintentando…');cloudRetry();break;
+  case 'back-cloud':if(dbH&&uidV){cloudSt='off';hist=[];V={n:'rutinas'};startCloud(dbH,uidV)}break;
   case 'ses-start':{S.ses={rid:id,start:Date.now(),d:today()};save();const L=sesList(),f=L.find(x=>!doneToday(x))||L[0];hist=[{n:'rutinas'},{n:'rut',a:id}];W.ex=null;V=f?{n:'ej',a:f}:{n:'rut',a:id};render();window.scrollTo(0,0);toast('¡Entreno en marcha!');break}
   case 'ses-go':{if(V.n!=='ej')hist.push(V);W.ex=null;V={n:'ej',a:id};render();window.scrollTo(0,0);break}
   case 'ses-end':if(S.ses)sesEnd();break;
@@ -1162,25 +1189,35 @@ showSplash();
 /* ---------- cloud sync (Claude o Firebase) ---------- */
 let cloudName='tu cuenta de Claude';
 async function startCloud(d,id){
-  const timer=setTimeout(()=>setSync('La nube no responde todavía; tus datos siguen guardados en este móvil.'),10000);
+  if(cloudSt==='connecting'&&dbH===d&&uidV===id&&Date.now()-connT<20000)return;
+  dbH=d;uidV=id;ref=null;cloudSt='connecting';connT=Date.now();clearTimeout(retryT);setSync('Conectando con '+cloudName+'…');
   try{
-    dbH=d;uidV=id;const r=d.collection('data/users/'+id).doc('state');
-    const snap=await r.get();clearTimeout(timer);ref=r;
-    if(snap.exists){const n=JSON.parse(snap.data().json||'null');if(n&&n.exercises&&(n.updated||0)>=(S.updated||0)){S=n;norm();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}else if(S.updated)push()}
-    else if(S.updated)push();
-    setSync('Guardado en '+cloudName+': lo ves igual en el móvil y en el ordenador.');
-    try{const q=await d.collection('data/users/'+id).get();q.docs.forEach(x=>{if(x.id.startsWith('img-')){const v=x.data().data;if(typeof v==='string'&&v.startsWith('data:image/'))IMG[x.id.slice(4)]=v}});try{localStorage.setItem(LSI,JSON.stringify(IMG))}catch(e){}}catch(e){}
+    const r=d.collection('data/users/'+id).doc('state');
+    const snap=await withTO(r.get(),15000);
+    if(uidV!==id)return;
+    ref=r;let toPush=false;
+    if(snap.exists){const n=JSON.parse(snap.data().json||'null');cloudHas=!!(n&&n.exercises&&!n.sample);
+      if(n&&n.exercises&&(S.sample||!S.updated||(n.updated||0)>=(S.updated||0))){S=n;norm();dirty=false;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+      else if(!S.sample)toPush=true}
+    else if(!S.sample&&S.updated)toPush=true;
+    cloudSt='ok';retryN=0;
+    if(toPush){dirty=true;dirtyT=dirtyT||Date.now();await push()}
+    else{lastSync=Date.now();setSync(S.sample?'Conectado a '+cloudName+'. Los datos de ejemplo no se guardan: pulsa «Empezar con mis datos».':'Guardado en '+cloudName+' a las '+hhmm(lastSync)+'. Lo ves igual en el móvil y en el ordenador.')}
+    try{const q=await withTO(d.collection('data/users/'+id).get(),20000);q.docs.forEach(x=>{if(x.id.startsWith('img-')){const v=x.data().data;if(typeof v==='string'&&v.startsWith('data:image/'))IMG[x.id.slice(4)]=v}});try{localStorage.setItem(LSI,JSON.stringify(IMG))}catch(e){}}catch(e){}
     W.ex=null;if(!M)render();
-  }catch(e){clearTimeout(timer);setSync('No se pudo conectar con la nube; tus datos siguen guardados en este móvil.')}
-}
+  }catch(e){if(uidV!==id)return;cloudSt='error';setSync('No consigo conectar con la nube. Lo reintento solo; mientras, tus datos siguen en este móvil.');scheduleRetry()}
+  cloudBanner()}
 const FBC=window.MOTIV_FIREBASE;
 if(FBC){
   cloudName='tu cuenta de MOTIV';
   const V_='10.12.2',ld=f=>new Promise((ok,ko)=>{const t=document.createElement('script');t.src=`https://www.gstatic.com/firebasejs/${V_}/${f}.js`;t.onload=ok;t.onerror=ko;document.head.append(t)});
   ld('firebase-app-compat').then(()=>Promise.all([ld('firebase-auth-compat'),ld('firebase-firestore-compat')])).then(()=>{
     firebase.initializeApp(FBC);const auth=firebase.auth();window.motivAuth=auth;
+    /* En el iPhone (app añadida a la pantalla de inicio) la conexión por defecto de Firestore puede quedarse colgada
+       sin dar error. El modo "long polling" es más lento de abrir pero funciona en todas partes. */
+    try{firebase.firestore().settings({experimentalForceLongPolling:true})}catch(e){}
     auth.onAuthStateChanged(u=>{
-      if(!u){ref=null;dbH=null;uidV=null;showLogin();return}
+      if(!u){ref=null;dbH=null;uidV=null;cloudSt='off';cloudHas=false;cloudBanner();showLogin();return}
       hideLogin();window.motivAcct=u.email||'';
       const prev=localStorage.getItem('motiv.uid');
       if(prev&&prev!==u.uid){S=sample();norm();IMG={};try{localStorage.removeItem(LS);localStorage.removeItem(LSI)}catch(e){}}

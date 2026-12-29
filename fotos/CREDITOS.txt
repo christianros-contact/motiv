@@ -1,0 +1,8 @@
+﻿Fotos de Unsplash (licencia: https://unsplash.com/license)
+pecho.jpg  https://unsplash.com/photos/lLZgDQ47qPU
+espalda.jpg  https://unsplash.com/photos/IZw5zLHMfd4
+pierna.jpg  https://unsplash.com/photos/YFeoyqrFsGA
+hombro.jpg  https://unsplash.com/photos/u6FhFqnNTe0
+biceps.jpg  https://unsplash.com/photos/7kEpUPB8vNk
+triceps.jpg  https://unsplash.com/photos/kUGfnNMqLnA
+core.jpg  https://unsplash.com/photos/GrMgQ-2oMs4

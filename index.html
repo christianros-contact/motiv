@@ -88,6 +88,7 @@ main{max-width:1100px;margin:0 auto;padding:12px max(3vw,12px) 40px}
 .tile .chip{background:rgba(255,255,255,.3)}
 .badge{color:#fff;border-radius:99px;padding:3px 12px;font-size:13px;font-weight:800;align-self:flex-start;background:var(--or);color:var(--on)}
 .an,.an svg,svg.body{width:100%;height:100%;display:block}
+.mhint{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--mut);min-height:20px}.mhint .ok{font-weight:700;color:var(--ink)}
 .mleg{display:flex;flex-direction:column;gap:4px;margin:10px 4px 0;font-size:14px;font-weight:700}.mleg span{display:flex;gap:8px;align-items:baseline}.mleg i{flex:none;width:11px;height:11px;border-radius:99px;background:#dc1f2e}.mleg .s{font-weight:500;color:var(--mut);font-size:13px}.mleg .s i{background:#eba3a0}
 .exl{display:flex;flex-direction:column;gap:10px}
 .exr{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:14px;align-items:center;text-align:left;border:0;background:var(--card);border-radius:22px;padding:8px 16px 8px 8px;width:100%;min-height:84px}
@@ -463,7 +464,7 @@ const ART={bench:A_('chest','deltA tri'),incline:A_('chestU','deltA tri'),declin
  curl:A_('bi','fore'),hammer:A_('bi fore'),revcurl:A_('fore','bi'),triceps:A_('tri'),
  crunch:A_('abs','obl'),legraise:A_('absL','absU obl'),oblique:A_('obl','abs'),plank:A_('abs','obl lowb')};
 /* El nombre afina el músculo (p. ej. «press inclinado» = pecho superior). [expresión, grupo o '', dibujo] */
-const ARTN=[[/aduct/,'','adductor'],[/abduct/,'','abductor'],[/gemelo|soleo|pantorr/,'','calf'],[/hip ?t|puente de glut|empuje de cadera/,'','hipthrust'],[/encogim/,'','dumbbell'],[/face ?pull|pajaro/,'','reardelt'],[/hiperext|lumbar/,'','lowback'],
+const ARTN=[[/\baduc/,'','adductor'],[/\babduc/,'','abductor'],[/gemelo|soleo|pantorr|talon/,'','calf'],[/hip ?t|puente de glut|empuje de cadera/,'','hipthrust'],[/encogim/,'','dumbbell'],[/face ?pull|pajaro/,'','reardelt'],[/hiperext|lumbar/,'','lowback'],
  [/rumano|buenos dias|piernas rigidas/,'','rdl'],[/sumo/,'','sumo'],[/peso muerto/,'','deadlift'],
  [/femoral|isquio|(curl|flexion).*pierna/,'Pierna','legcurl'],[/cuadri|extension.*pierna/,'Pierna','legext'],[/glute|patada/,'Pierna','booty'],[/bulgara|zancad|lunge|subida|step/,'Pierna','lunge'],[/prensa/,'Pierna','legpress'],[/frontal|goblet|hack|sissy/,'Pierna','squatQ'],[/sentadilla|squat|salto/,'Pierna','squat'],
  [/flexiones.*elevad/,'Pecho','pushupU'],[/(apertura|cruce|polea).*baj|baj.*polea/,'Pecho','flyU'],[/(apertura|cruce|polea).*alt[ao]/,'Pecho','flyL'],[/(apertura|cruce).*inclin/,'Pecho','flyU'],[/inclinad|pecho superior/,'Pecho','incline'],[/declinad|pecho inferior/,'Pecho','decline'],[/fondo|dips/,'Pecho','dipsC'],[/mariposa|contractor|pec ?deck/,'Pecho','pecdeck'],[/apertura|cruce/,'Pecho','fly'],
@@ -473,7 +474,30 @@ const ARTN=[[/aduct/,'','adductor'],[/abduct/,'','abductor'],[/gemelo|soleo|pant
  [/invers/,'Bíceps','revcurl'],[/martillo/,'Bíceps','hammer'],
  [/oblicu|giro|ruso|lateral/,'Core','oblique'],[/pierna|colgad/,'Core','legraise'],[/plancha|plank/,'Core','plank']];
 const MGR={Pecho:['chest','chestU','chestL'],Espalda:['lats','uback','trapM','trapU','lowb'],Pierna:['quad','ham','glu','gmed','add','calf'],Hombro:['deltL','deltA','deltP','trapU'],'Bíceps':['bi','fore'],'Tríceps':['tri'],Core:['abs','absU','absL','obl','lowb']};
-const artKey=e=>{if(e.fx)return e.fig;const n=String(e.name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();const r=ARTN.find(x=>(!x[1]||x[1]===e.muscle)&&x[0].test(n));return r?r[2]:e.fig};
+/* Nombre sin tildes y con las erratas corregidas («cuadripwcs» = «cuadriceps») */
+const VOC='abdominal abdominales abduccion abductor abductores aduccion aductor aductores agarre antebrazo apertura aperturas banca banco barra biceps brazos bulgara cable cadera cerrado cerrada contractor cruce cruces crunch cuadriceps cuerda curl declinado deltoides dominada dominadas dorsal elevacion elevaciones encogimiento encogimientos espalda extension extensiones femoral flexion flexiones fondos frances frontal frontales gemelo gemelos gluteo gluteos goblet hombro hombros inclinado inclinada inverso inversa inversas isquios jalon lateral laterales lumbares mancuerna mancuernas maquina mariposa martillo militar muerto oblicuos pajaros pantorrilla parado patada pecho pierna piernas plancha polea poleas posterior predicador prensa press pullover rodilla rodillas rumano sentadilla sentadillas sentado soleo trapecio triceps tumbado unilateral vertical zancada zancadas'.split(' '),VOCS=new Set(VOC),NC=new Map();
+function lev(a,b,mx){if(Math.abs(a.length-b.length)>mx)return 9;let p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[b.length]}
+const fixW=w=>{if(w.length<5||VOCS.has(w))return w;const mx=w.length>7?2:1;let best=w,bd=mx+1;for(const v of VOC){if(v.length<5)continue;const d=lev(w,v,mx);if(d<bd){bd=d;best=v}}return best};
+function normN(x){x=String(x||'');if(!NC.has(x)){if(NC.size>600)NC.clear();NC.set(x,x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(fixW).join(' '))}return NC.get(x)}
+/* Grupo muscular según el nombre: [expresión, grupo, movimiento, otros grupos que también valen]. Gana la primera que encaja. */
+const DET=[[/\bab?duc/,'Pierna','legext'],[/gemelo|soleo|pantorr|talon/,'Pierna','calf'],[/hip ?t|puente|empuje de cadera/,'Pierna','hipthrust'],
+ [/plancha|plank|crunch|abdom|\babs\b|oblicu|giros? rus|russian|rueda abd|elevacion(es)? (de )?(pierna|rodilla)/,'Core','crunch'],
+ [/face ?pull|pajaro|(apertura|mariposa|pec ?deck|contractor).*(invers|revers)|posterior.*(hombro|delt)|(hombro|delt).*posterior/,'Hombro','lateral',['Espalda']],[/encogim|shrug|trapecio/,'Hombro','dumbbell',['Espalda']],
+ [/hiperext|lumbar/,'Espalda','deadlift',['Core','Pierna']],[/rumano|piernas rigidas|sumo\b/,'Pierna','deadlift',['Espalda']],[/peso muerto|deadlift|buenos dias/,'Espalda','deadlift',['Pierna']],
+ [/femoral|isquio|(curl|flexion)\b.*pierna/,'Pierna','legcurl'],[/cuadri|extension(es)?\b.*(pierna|rodilla)/,'Pierna','legext'],
+ [/fondo.*tri[csz]ep/,'Tríceps','dips'],[/tri[csz]ep|extension(es)?.*(cabeza|tumbad)|press frances|rompecraneo|skull/,'Tríceps','triceps'],[/press.*cerrad/,'Tríceps','bench',['Pecho']],
+ [/(press|prensa).*(hombro|militar)|militar|arnold/,'Hombro','ohp'],[/(press|prensa).*pecho/,'Pecho','bench'],[/prensa|leg press|press.*pierna/,'Pierna','legpress'],
+ [/muneca|antebrazo/,'Bíceps','curl',['Otro']],[/bi[csz]ep|curl|martillo|predicador/,'Bíceps','curl'],
+ [/bulgara|zancad|lunge|subidas?.*(cajon|banco)|step ?up/,'Pierna','lunge'],[/sentadilla|squat|sissy|\bhack\b|saltos? al cajon/,'Pierna','squat'],[/glute|patada/,'Pierna','booty'],
+ [/mariposa|pec ?deck|contractor/,'Pecho','pecdeck'],[/apertura|cruces? .*(polea|cable)/,'Pecho','fly'],[/press.*(banca|plano|inclinad|declinad)|bench|pecho (superior|inferior)/,'Pecho','bench'],
+ [/remo (al|a la) (menton|cuello|barbilla)/,'Hombro','lateral',['Espalda']],[/remo.*barra/,'Espalda','rowbar'],[/\bremo|serrucho/,'Espalda','row'],[/dominada|pull ?up|chin ?up/,'Espalda','pullup',['Bíceps']],[/pull ?over/,'Espalda','pulldown',['Pecho']],[/jalon|pull ?down|brazos rectos/,'Espalda','pulldown',['Tríceps']],
+ [/frontal/,'Hombro','front'],[/elevacion(es)?.*lateral|^laterales/,'Hombro','lateral'],[/fondo|\bdips/,'Tríceps','dips',['Pecho']],[/flexiones|push ?up|lagartija/,'Pecho','pushup',['Tríceps']],
+ [/hombro|deltoide/,'Hombro','ohp'],[/dorsal|espalda/,'Espalda','pulldown'],[/pecho|pectoral/,'Pecho','bench']];
+const detM=name=>{const n=normN(name),r=n.length>2&&DET.find(x=>x[0].test(n));return r?{m:r[1],fig:r[2],ok:[r[1],...(r[3]||[])]}:null};
+/* Aviso si el grupo guardado no cuadra con el nombre (y no has dicho que está bien) */
+const musBad=e=>{const d=detM(e.name);return d&&!d.ok.includes(e.muscle)&&e.mok!==e.name+'|'+e.muscle?d:null};
+const musWarn=(e,nm)=>{const d=musBad(e);return d?`<div class="rec" style="margin-top:10px">${BULB}<div style="flex:1">${nm?`<b>${esc(e.name)}</b> está`:'Lo tienes'} en <b>${esc(e.muscle)}</b>, pero por el nombre parece de <b>${d.m}</b>.<div class="chips"><button class="btn sm blk" data-act="mus-fix" data-id="${e.id}">Cambiar a ${d.m}</button><button class="btn sm" data-act="mus-ok" data-id="${e.id}">Está bien así</button></div></div></div>`:''};
+const artKey=e=>{if(e.fx)return e.fig;const n=normN(e.name);const r=ARTN.find(x=>(!x[1]||x[1]===e.muscle)&&x[0].test(n));return r?r[2]:e.fig};
 /* El rojo siempre incluye el grupo muscular que has elegido para el ejercicio. */
 function artOf(e){const a=ART[artKey(e)]||ART[e.fig]||ART.bench,G=MGR[e.muscle];if(!G||a.p.some(x=>G.includes(x)))return a;
   const h=a.s.filter(x=>G.includes(x));return h.length?{p:h,s:[...a.p,...a.s.filter(x=>!h.includes(x))]}:{p:[G[0]],s:[]}}
@@ -693,8 +717,9 @@ rutinas(){
       <div class="sm txt">${r.ex.length} ejercicios<br>${last?'último: '+fD(last):'sin hacer aún'}</div>
       ${r.ex.length?`${rutFoto(r)}`:''}</button>`}).join('');
   const adv=S.exercises.map(e=>advice(e.id)).filter(Boolean).slice(0,3);
+  const badH=S.sample?'':S.exercises.filter(musBad).slice(0,3).map(e=>musWarn(e,true)).join('');
   const advH=adv.length?`<div class="hd"><h2>Para subir de nivel</h2></div><div class="grid">${adv.map(a=>`<div class="rec">${BULB}<div style="flex:1">${adviceText(a)}<div class="chips"><button class="btn sm blk" data-act="open-ex" data-id="${a.e.id}">Ir al ejercicio</button></div></div></div>`).join('')}</div>`:'';
-  return sampleNote()+head+todayH+`<div class="grid g2" style="margin-top:14px">${weekH}${lastH?`<div class="grid" style="align-content:start">${lastH}</div>`:''}</div>`+advH+`<div class="hd"><h2>Tus rutinas</h2><button class="btn pri" data-act="new-rut">+ Nueva rutina</button></div>
+  return sampleNote()+head+todayH+`<div class="grid g2" style="margin-top:14px">${weekH}${lastH?`<div class="grid" style="align-content:start">${lastH}</div>`:''}</div>`+(badH?`<div class="hd"><h2>Revisa el músculo</h2></div>${badH}`:'')+advH+`<div class="hd"><h2>Tus rutinas</h2><button class="btn pri" data-act="new-rut">+ Nueva rutina</button></div>
   ${S.routines.length?`<div class="tiles">${tiles}</div>`:'<div class="card empty">Aún no tienes rutinas. Crea una, por ejemplo «Pecho y tríceps» para el lunes.</div>'}`;
 },
 rut(id){
@@ -726,7 +751,7 @@ ej(id){
   <div class="exv">
     <div class="grid">
       <div><div class="pic">${picOf(e,true)}</div>${artLeg(artOf(e))}</div>
-      <div><h1>${esc(e.name)}</h1>${musChip(e.muscle)}</div>
+      <div><h1>${esc(e.name)}</h1>${musChip(e.muscle)}${musWarn(e)}</div>
       ${levelCard(e,tot,first)}
       ${prev?`<div class="card"><div class="mut sm">La última vez · ${fD(prev.d)}</div><div style="font-weight:700">${prev.sets.map(s=>(s.bw?'PC'+(s.x?'+'+kg(s.x):''):kg(s.w))+'×'+s.r).join(' · ')}</div>${prev.sets.some(s=>s.bw)?'<div class="mut sm">PC = peso corporal</div>':''}<button class="btn sm" style="margin-top:8px" data-act="repeat">Cargar ese peso</button></div>`:''}
       <div class="card"><label class="mut sm" for="exnote" style="font-weight:700">Nota de máquina</label><textarea id="exnote" rows="2" placeholder="Asiento en la 4, rack en el agujero 7…" style="margin-top:6px">${esc(e.note||'')}</textarea></div>
@@ -991,18 +1016,22 @@ function drawRut(name){
   <div><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap"><div class="lab">Ejercicios (en el orden en que los marques)</div><button type="button" class="btn sm pri" data-act="m-newex">+ Crear ejercicio</button></div>${rutGroups()||'<div class="mut sm">Aún no tienes ejercicios. Créalos aquí mismo con «+ Crear ejercicio».</div>'}</div>
   <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">${M.id?`<button class="btn dan" data-act="m-del">${M.del?'¿Seguro? Toca otra vez':'Eliminar'}</button>`:'<span></span>'}<div class="chips"><button class="btn" data-act="close">Cancelar</button><button class="btn pri" data-act="m-save">Guardar</button></div></div>`);
 }
-function exModal(id){const e=id?exById(id):{name:'',muscle:'Pecho',fig:'bench',bar:20};M={k:'ex',id,fig:e.fig,fx:e.fx,bar:e.bar,img:id?IMG[id]||null:null,imgCh:false,del:false};drawEx(e.name,e.muscle)}
+function exModal(id){const e=id?exById(id):{name:'',muscle:'Pecho',fig:'bench',bar:20};M={k:'ex',id,fig:e.fig,fx:e.fx,auto:!id,bar:e.bar,img:id?IMG[id]||null:null,imgCh:false,del:false};drawEx(e.name,e.muscle)}
 /* Dibujos que se ofrecen por grupo muscular: los más representativos; sirven para ejercicios parecidos. */
 const FIGM={Pecho:['bench','fly','pecdeck','pushup'],Espalda:['pulldown','row','rowbar','pullup'],Pierna:['squat','legpress','legext','hipthrust'],Hombro:['ohp','lateral','front','dumbbell'],'Bíceps':['curl','pullup','rowbar'],'Tríceps':['triceps','dips','pushup','bench'],Core:['crunch','pushup','deadlift'],Otro:['dumbbell','deadlift','squat','curl']};
 const figsFor=m=>FIGM[m]||FIGM.Otro;
+function exPics(name,muscle){const opts=figsFor(muscle),figs=opts.includes(M.fig)?opts:[M.fig,...opts];return `${figs.map(f=>`<button type="button" class="${M.fig===f?'on':''}" data-act="m-fig" data-k="${f}" title="${FIGN[f]}" aria-label="${FIGN[f]}">${artFull(artOf({name,muscle,fig:f,fx:M.fig!==f||M.fx}))}<span class="fn">${FIGN[f]}</span></button>`).join('')}`}
+function exHint(name,muscle){const d=detM(name);if(!d)return name.trim().length>3?'No reconozco este nombre. Elige tú el grupo muscular.':'Escribe el nombre y pongo el grupo muscular solo.';
+  return d.ok.includes(muscle)?`<span class="ok">✓ Por el nombre, encaja en ${muscle}.</span>`:`<span>Por el nombre parece de <b>${d.m}</b>, no de ${muscle}.</span><button type="button" class="btn sm blk" data-act="m-fixm">Cambiar a ${d.m}</button>`}
+/* mientras escribes: pone el grupo solo, hasta que lo elijas tú a mano */
+function exTyped(force){const name=$('#m-name').value,sel=$('#m-mus'),d=detM(name);if(d&&(force||M.auto)&&(sel.value!==d.m||M.fig!==d.fig)){sel.value=d.m;M.fig=d.fig;M.fx=0}$('#m-hint').innerHTML=exHint(name,sel.value);$('#m-pics').innerHTML=exPics(name,sel.value)}
 function drawEx(name,muscle){
-  const opts=figsFor(muscle);if(!M.id&&!opts.includes(M.fig))M.fig=opts[0];
-  const figs=opts.includes(M.fig)?opts:[M.fig,...opts];
+  const opts=figsFor(muscle);if(!M.id&&M.auto&&!name)M.fig=opts[0];
   modal(`<h2>${M.id?'Editar ejercicio':'Nuevo ejercicio'}</h2>
   <div class="form"><label>Nombre<input type="text" id="m-name" value="${esc(name)}" placeholder="Press de banca"></label>
-  <label>Grupo muscular<select id="m-mus">${MUSCLES.map(m=>`<option ${m===muscle?'selected':''}>${m}</option>`).join('')}</select></label></div>
+  <label>Grupo muscular<select id="m-mus">${MUSCLES.map(m=>`<option ${m===muscle?'selected':''}>${m}</option>`).join('')}</select></label><div id="m-hint" class="mhint" aria-live="polite">${exHint(name,muscle)}</div></div>
   <div><div class="lab" style="margin-bottom:6px">Barra por defecto</div><div class="chips">${[0,10,15,20].map(b=>`<button type="button" class="btn sm ${+M.bar===b?'blk':''}" data-act="m-bar" data-k="${b}">${b?b+' kg':'Sin barra'}</button>`).join('')}</div></div>
-  <div><div class="lab" style="margin-bottom:6px">Músculo que trabaja <span class="mut sm">(en rojo; elige el movimiento que más se parezca)</span></div><div class="pick pick4">${figs.map(f=>`<button type="button" class="${M.fig===f?'on':''}" data-act="m-fig" data-k="${f}" title="${FIGN[f]}" aria-label="${FIGN[f]}">${artFull(artOf({name,muscle,fig:f,fx:M.fig!==f||M.fx}))}<span class="fn">${FIGN[f]}</span></button>`).join('')}</div></div>
+  <div><div class="lab" style="margin-bottom:6px">Músculo que trabaja <span class="mut sm">(en rojo; elige el movimiento que más se parezca)</span></div><div class="pick pick4" id="m-pics">${exPics(name,muscle)}</div></div>
   ${M.parent?`<label class="chk ${M.add?'sel':''}"><input type="checkbox" id="m-add" ${M.add?'checked':''}><span style="flex:1">Añadir a la rutina${M.parent.name?' «'+esc(M.parent.name)+'»':''}</span></label>`:''}
   <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">${M.id?`<button class="btn dan" data-act="m-del">${M.del?'¿Seguro? Se borra su historial':'Eliminar'}</button>`:'<span></span>'}<div class="chips"><button class="btn" data-act="close">${M.parent?'‹ Volver a la rutina':'Cancelar'}</button><button class="btn pri" data-act="m-save">${M.parent?'Crear ejercicio':'Guardar'}</button></div></div>`);
 }
@@ -1099,7 +1128,10 @@ document.addEventListener('click',async ev=>{
   case 'm-day':{const n=+k;M.days=M.days.includes(n)?M.days.filter(x=>x!==n):[...M.days,n];b.classList.toggle('on');break}
   case 'm-ex':{M.ex=b.checked?[...M.ex,id]:M.ex.filter(x=>x!==id);const sc=document.querySelector('.md')?.scrollTop||0;drawRut($('#m-name').value);const md=document.querySelector('.md');if(md)md.scrollTop=sc;break}
   case 'm-bar':M.bar=+k;drawEx($('#m-name').value,$('#m-mus').value);break;
-  case 'm-fig':M.fig=k;M.fx=1;drawEx($('#m-name').value,$('#m-mus').value);break;
+  case 'm-fixm':exTyped(true);break;
+  case 'mus-fix':{const e=exById(id),d=detM(e.name);if(d){e.muscle=d.m;e.fig=d.fig;e.fx=0;save();render();toast('Cambiado a '+d.m)}break}
+  case 'mus-ok':{const e=exById(id);e.mok=e.name+'|'+e.muscle;save();render();break}
+  case 'm-fig':M.fig=k;M.fx=1;M.auto=false;drawEx($('#m-name').value,$('#m-mus').value);break;
   case 'm-noimg':M.img=null;M.imgCh=true;drawEx($('#m-name').value,$('#m-mus').value);break;
   case 'm-del':{if(!M.del){M.del=true;M.k==='rut'?drawRut($('#m-name').value):drawEx($('#m-name').value,$('#m-mus').value);break}
     if(M.k==='rut'){S.routines=S.routines.filter(r=>r.id!==M.id);hist=[];V={n:'rutinas'}}
@@ -1120,6 +1152,7 @@ document.addEventListener('click',async ev=>{
   case 'reset':if(pendingDel!=='reset'){pendingDel='reset';render();break}pendingDel=null;S=blank();IMG={};try{localStorage.removeItem(LSI)}catch(e){}save();hist=[];V={n:'rutinas'};render();toast('Todo borrado');break;
   }
 });
+document.addEventListener('input',ev=>{if(ev.target.id==='m-name'&&M&&M.k==='ex')exTyped()});
 document.addEventListener('change',async ev=>{
   const t=ev.target;
   if(t.id==='exnote'){const e=exById(V.a);if(e){e.note=t.value.trim();if(!e.note)delete e.note;save();toast('Nota guardada')}}
@@ -1127,8 +1160,8 @@ document.addEventListener('change',async ev=>{
   if(t.id==='m-add'){M.add=t.checked;t.closest('.chk').classList.toggle('sel',t.checked)}
   if(t.id==='xkg'){W.x=Math.max(0,+t.value||0);render()}
   if(t.id==='pex'){V={n:'progreso',a:t.value};render()}
-  if(t.id==='m-mus'&&M&&M.k==='ex'){const o=figsFor(t.value);if(!o.includes(M.fig))M.fig=o[0];M.fx=0;drawEx($('#m-name').value,t.value)}
-  if(t.id==='m-cat'&&t.value){const[g,x]=t.value.split('.').map(Number);const it=CATALOG[g][1][x];M.fig=it[1];M.fx=0;M.bar=it[2];drawEx(it[0],CATALOG[g][0])}
+  if(t.id==='m-mus'&&M&&M.k==='ex'){const o=figsFor(t.value);if(!o.includes(M.fig))M.fig=o[0];M.fx=0;M.auto=false;drawEx($('#m-name').value,t.value)}
+  if(t.id==='m-cat'&&t.value){const[g,x]=t.value.split('.').map(Number);const it=CATALOG[g][1][x];M.fig=it[1];M.fx=0;M.auto=false;M.bar=it[2];drawEx(it[0],CATALOG[g][0])}
   if(t.id==='m-img'&&t.files[0]){try{M.img=await readImg(t.files[0]);M.imgCh=true;drawEx($('#m-name').value,$('#m-mus').value)}catch(e){toast('No se pudo leer la imagen')}}
 });
 document.addEventListener('submit',ev=>{ev.preventDefault();if(ev.target.id!=='pf')return;const p=S.profile,nw=$('#p-weight').value;
